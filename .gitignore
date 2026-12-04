@@ -1,0 +1,51 @@
+# Big sources and build output: never commit, they are re-downloaded or rebuilt
+t2/crosstool-ng/
+t2/ct-ng-1.*/
+**/.build/
+**/build.log
+**/.config.old
+**/.config.before-olddefconfig
+x-tools/
+src/
+*.tar
+*.tar.*
+*.zip
+
+# Kernel, U-Boot, Buildroot, Yocto trees and outputs
+**/linux/
+**/linux-*/
+**/u-boot/
+**/u-boot-*/
+**/buildroot/
+**/buildroot-output*/
+**/output/
+**/poky/
+**/build/tmp/
+**/build/sstate-cache/
+**/downloads/
+**/dl/
+
+# Compiled programs and objects
+*.o
+*.ko
+*.a
+*.so
+*.elf
+hello_arm
+hello_arm_static
+hello_native
+hello-bbb
+hello-bbb-cpp
+hello-rpi4
+hello-rpi4-cpp
+*.img
+*.wic
+zImage
+Image
+*.dtb
+
+# Editors / IDE
+.idea/
+.vscode/
+*.swp
+*~

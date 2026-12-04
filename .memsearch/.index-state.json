@@ -1,0 +1,18 @@
+{
+  "collection": "ms_embedded_linux_bbb_labs_1e2d3e39",
+  "failed_files": [],
+  "indexed_chunks": 2,
+  "indexed_files": 1,
+  "last_completed_at": "2026-12-04T18:29:29.069206Z",
+  "last_started_at": "2026-12-04T18:29:24.058032Z",
+  "last_success_at": "2026-12-04T18:29:29.069206Z",
+  "milvus_uri": "~/.memsearch/milvus.db",
+  "operation": "index",
+  "paths": [
+    "/home/yerba7/development/embedded-linux-bbb-labs/.memsearch/memory"
+  ],
+  "schema_version": 1,
+  "status": "ok",
+  "total_files": 1,
+  "updated_at": "2026-12-04T18:29:29.069206Z"
+}
