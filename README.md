@@ -34,7 +34,8 @@ scripts/common.sh          shared helpers: board settings, job limit, checks
 t1/t1-cross-qemu.sh        T1 script        t1/hello.c
 t2/t2-toolchain.sh         T2 script        t2/bbb-defconfig, t2/rpi4-defconfig, t2/test/
 t3/t3-syscall.sh           T3 script        t3/*.patch, t3/program.c, t3/qemu-*.log
-t4/t4-buildroot.sh         T4 script        t4/configs/<board>_defconfig, t4/external/ (optional)
+t4/t4-buildroot.sh         T4 script        t4/configs/<board>_defconfig, t4/external/ (optional), t4/boot-<board>.log
+proof/proof.sh             checks every task, PASS/FAIL, evidence in proof/logs/
 ```
 
 ## Quick start
@@ -54,6 +55,23 @@ Every script:
 - can be run again: finished steps are detected and skipped (clone, toolchain, patch, config);
 - prints each important command before running it, so the output doubles as a demo;
 - uses **4 parallel jobs** by default. Change it with `JOBS=2 ./t4/t4-buildroot.sh bbb`.
+
+## Proof that it works
+
+`./proof/proof.sh` checks the results of each task without rebuilding anything big, prints `PASS` / `FAIL` for every check, and saves the output in `proof/logs/<task>-<target>-<date>.txt`. Those logs are committed as evidence.
+
+```sh
+./proof/proof.sh t1 both     # cross-compilers, file formats, QEMU runs
+./proof/proof.sh t2 both     # ct-ng 1.29.0, CPU/float/glibc/headers 6.6, C and C++ run in QEMU
+./proof/proof.sh t3 x86      # the teacher's 4 objectives, then a fresh boot in QEMU
+./proof/proof.sh t4 bbb      # config, MLO/u-boot.img/zImage/dtb, ARM BusyBox, serial boot log
+./proof/proof.sh all         # everything above
+```
+
+For T4 on the real board, record the serial console while it boots, and the proof script reads it:
+```sh
+picocom -b 115200 --logfile t4/boot-bbb.log /dev/ttyUSB0
+```
 
 Big trees go outside the repo or into ignored folders: `~/x-tools/` (toolchains), `~/el-work/` (crosstool-NG build dirs), `~/buildroot-labs/buildroot/` (Buildroot).
 
