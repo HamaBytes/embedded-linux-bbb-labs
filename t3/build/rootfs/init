@@ -1,0 +1,24 @@
+#!/bin/sh
+
+echo
+echo "=================================="
+echo " Welcome to my Linux 6.6 OS"
+echo " Running inside QEMU + KVM"
+echo "=================================="
+echo
+
+echo "[1/3] Mounting devtmpfs..."
+mount -t devtmpfs devtmpfs /dev
+
+echo "[2/3] Mounting proc..."
+mount -t proc proc /proc
+
+echo "[3/3] Mounting sysfs..."
+mount -t sysfs sysfs /sys
+
+echo
+echo "Kernel successfully booted!"
+echo "Entering BusyBox shell..."
+echo
+
+exec /bin/sh

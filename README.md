@@ -1,61 +1,103 @@
 # Embedded Linux on BeagleBone Black and Raspberry Pi 4
 
-From a bare cross-compiler to **one SD card that boots two boards**, built step by step with crosstool-NG, the Linux kernel, U-Boot, Buildroot and Yocto.
+From a bare cross-compiler to a bootable Linux image, built step by step: cross-compiling and QEMU, my own crosstool-NG toolchains, a new Linux system call, and a Buildroot image. Every task has **one script** that redoes it from scratch, for the **BeagleBone Black** and the **Raspberry Pi 4**.
 
-This repository holds my **sources, configs, scripts and notes**. It does not hold the big source trees or build outputs (see `.gitignore`): every result here can be rebuilt from the configs.
+This repository holds my **sources, configs, patches, scripts and notes**. The big source trees, toolchains and build outputs are not committed (see `.gitignore`): the scripts download and rebuild them.
 
-## Goals
+## The two boards
 
-1. **One SD card** that boots the **BeagleBone Black** (Buildroot *or* Yocto, picked from a U-Boot menu) **and the Raspberry Pi 4**.
-2. **My own Linux system call** running on those systems.
-3. **A Qt 6 / C++ car dashboard** running on the boards.
-4. **Understand every layer**: boot ROM → bootloader → kernel → init → application.
-
-The course tasks below are checkpoints on the way to these goals, not the goal itself.
-
-## Path
-
-| Step | What | Status |
+| | BeagleBone Black (`bbb`) | Raspberry Pi 4 (`rpi4`) |
 | --- | --- | --- |
-| T1 | Cross-compile C for ARM, run it with QEMU | ✅ works, demo script being finished |
-| T2 | Build my own cross toolchains with crosstool-NG | ✅ BBB toolchain built + tested · ✅ Pi 4 toolchain built |
-| T3 | Add a system call to the Linux kernel (x86_64 in QEMU, then ARM) | ⏳ in progress |
-| T4 | Minimal Linux image for the BBB with Buildroot | ⏳ next |
-| T5 | Linux distribution for the BBB and the Pi 4 with Yocto | ⏳ |
-| T6 | Dual-boot SD card, validation tests, report | ⏳ |
+| SoC | TI AM335x | Broadcom BCM2711 |
+| CPU | Cortex-A8, ARMv7, **32-bit** | Cortex-A72, ARMv8, **64-bit** |
+| Float | hard-float, VFPv3 (`gnueabihf`) | built in (AArch64) |
+| Kernel `ARCH` | `arm` | `arm64` |
+| My toolchain (T2) | `arm-cortex_a8-linux-gnueabihf` | `aarch64-rpi4-linux-gnu` |
+| QEMU user mode | `qemu-arm` | `qemu-aarch64` |
+| QEMU system (no exact board model) | `qemu-system-arm -M vexpress-a9` | `qemu-system-aarch64 -M virt -cpu cortex-a72` |
+| Buildroot start config | `beaglebone_defconfig` | `raspberrypi4_64_defconfig` |
+| First boot stage | ROM loads `MLO` (U-Boot SPL) → `u-boot.img` | EEPROM loads `start4.elf` → `config.txt` → kernel or `u-boot.bin` |
+
+## Status
+
+| Task | What | BBB | Pi 4 |
+| --- | --- | --- | --- |
+| T1 | Cross-compile C for ARM, run it with QEMU | ✅ | ✅ |
+| T2 | Build my own cross toolchains with crosstool-NG 1.29.0 | ✅ | ✅ |
+| T3 | Add a system call to Linux 6.6 (graded on x86_64 in QEMU, ARM as bonus) | TODO | TODO |
+| T4 | Minimal Linux image with Buildroot 2025.02.6 | TODO | TODO |
 
 ## Repository layout
 
 ```
-t1/   cross-compiling + QEMU demo (hello.c, t1-demo.sh)
-t2/   toolchain configs (bbb-defconfig, rpi4-defconfig) and test programs
-t3/   system call patch and test program
-t4/   Buildroot external tree (BR2_EXTERNAL), board files, packages
-t5/   Yocto layer (meta-*), recipes
-t6/   SD card layout, boot menu, test results
+scripts/common.sh          shared helpers: board settings, job limit, checks
+t1/t1-cross-qemu.sh        T1 script        t1/hello.c
+t2/t2-toolchain.sh         T2 script        t2/bbb-defconfig, t2/rpi4-defconfig, t2/test/
+t3/t3-syscall.sh           T3 script        t3/*.patch, t3/program.c, t3/qemu-*.log
+t4/t4-buildroot.sh         T4 script        t4/configs/<board>_defconfig, t4/external/ (optional)
 ```
+
+## Quick start
+
+```sh
+git clone https://github.com/HamaBytes/embedded-linux-bbb-labs.git
+cd embedded-linux-bbb-labs
+
+./t1/t1-cross-qemu.sh bbb      # or rpi4
+./t2/t2-toolchain.sh  bbb      # or rpi4   (1 to 2 hours the first time)
+./t3/t3-syscall.sh    x86      # graded version; bbb / rpi4 = ARM bonus
+./t4/t4-buildroot.sh  bbb      # or rpi4   (30 to 90 min the first time)
+```
+
+Every script:
+- stops at the first error (`set -euo pipefail`) and says what is missing;
+- can be run again: finished steps are detected and skipped (clone, toolchain, patch, config);
+- prints each important command before running it, so the output doubles as a demo;
+- uses **4 parallel jobs** by default. Change it with `JOBS=2 ./t4/t4-buildroot.sh bbb`.
+
+Big trees go outside the repo or into ignored folders: `~/x-tools/` (toolchains), `~/el-work/` (crosstool-NG build dirs), `~/buildroot-labs/buildroot/` (Buildroot).
+
+## Host setup (Ubuntu / Pop!_OS)
+
+```sh
+sudo apt install build-essential git file bc flex bison cpio rsync wget unzip patch perl \
+  libncurses-dev libssl-dev libelf-dev dwarves \
+  gcc-arm-linux-gnueabihf gcc-aarch64-linux-gnu \
+  qemu-user qemu-system-arm qemu-system-x86 \
+  autoconf automake libtool libtool-bin gperf texinfo help2man gawk python3-dev
+```
+The last line is what crosstool-NG needs to build itself.
+
+**Two traps on my PC:**
+- STM32CubeCLT puts its own `make` before `/usr/bin` in `PATH`. The scripts put `/usr/bin` first again.
+- An old `ct-ng` alias in `~/.zshrc` points to crosstool-NG 1.28. The T2 script calls ct-ng by its full path.
+
+---
 
 ## T1: cross-compiling and QEMU
 
-- Same `hello.c` built three ways: native x86-64, ARM dynamic, ARM static.
-- `file` shows `ARM, EABI5` for the ARM binaries and `x86-64` for the native one.
-- ARM binaries run on the PC with QEMU user mode:
-  ```sh
-  qemu-arm -L /usr/arm-linux-gnueabihf ./hello_arm   # dynamic: needs the ARM libc
-  ./hello_arm_static                                  # static: libc is inside the binary
-  ```
-- Note: on this PC, `binfmt_misc` hands ARM binaries to QEMU automatically, so `./hello_arm` starts QEMU by itself instead of failing with "exec format error". See `/proc/sys/fs/binfmt_misc/qemu-arm`.
+`./t1/t1-cross-qemu.sh bbb|rpi4`
+
+- Same `hello.c` built three ways: native x86-64, ARM dynamic, ARM static, with the distribution's cross-compiler (`arm-linux-gnueabihf-gcc` or `aarch64-linux-gnu-gcc`).
+- `file` shows `ARM, EABI5` (BBB) or `ARM aarch64` (Pi 4) for the ARM binaries and `x86-64` for the native one.
+- QEMU **user mode** runs one ARM program on the PC:
+  - dynamic binary: `qemu-arm -L /usr/arm-linux-gnueabihf ./hello_arm` (`-L` points to the ARM loader and libc);
+  - static binary: `qemu-arm ./hello_arm_static` (the libc is inside, about 50 times bigger).
+- If `binfmt_misc` has a `qemu-arm` entry, `./hello_arm` works without typing `qemu-arm`: the kernel hands ARM binaries to QEMU by itself. Without it you get `Exec format error`.
+- QEMU **system mode** emulates a whole machine. It has no BeagleBone or Pi 4 model, so T3 uses `vexpress-a9` (ARMv7) and `virt` (AArch64).
 
 ## T2: my own toolchains (crosstool-NG 1.29.0)
+
+`./t2/t2-toolchain.sh bbb|rpi4`
+
+The script installs crosstool-NG 1.29.0 into `t2/ct-ng-1.29/`, loads `t2/<board>-defconfig`, builds the toolchain into `~/x-tools/<tuple>/`, then compiles a C and a C++ test and runs them with QEMU.
 
 | | BeagleBone Black | Raspberry Pi 4 |
 | --- | --- | --- |
 | Tuple | `arm-cortex_a8-linux-gnueabihf` | `aarch64-rpi4-linux-gnu` |
-| CPU | Cortex-A8, ARMv7, 32-bit | Cortex-A72, ARMv8, 64-bit |
-| Float | hard-float, VFPv3 | built in (AArch64) |
 | C library | glibc | glibc |
 | Kernel headers | Linux 6.6 | Linux 6.6 |
-| Languages | C, C++ | C, C++ |
+| Languages | C, C++ (needed for Qt later) | C, C++ |
 | Debug | cross-GDB + gdbserver, strace | cross-GDB + gdbserver, strace |
 | Build time (4 jobs, 15 GB RAM) | 125 min | 66 min |
 
@@ -69,54 +111,63 @@ C++ OK, size=3
 ```
 `for GNU/Linux 6.6.142` is the **minimum kernel** these binaries accept, because glibc was built against the 6.6 headers.
 
-**Rebuild a toolchain:**
-```sh
-git clone https://github.com/crosstool-ng/crosstool-ng.git
-cd crosstool-ng && git checkout crosstool-ng-1.29.0
-./bootstrap && ./configure --prefix=$PWD/../ct-ng-1.29 && make && make install
-export PATH=$PWD/../ct-ng-1.29/bin:$PATH
-mkdir ../bbb && cd ../bbb
-cp ../bbb-defconfig defconfig && ct-ng defconfig && ct-ng build
-```
-Same for the Pi 4 with `rpi4-defconfig`. Result goes to `~/x-tools/<tuple>/`.
-
-**Test it:**
-```sh
-SYSROOT=$(arm-cortex_a8-linux-gnueabihf-gcc -print-sysroot)
-qemu-arm -L $SYSROOT ./hello-bbb
-SYSROOT=$(aarch64-rpi4-linux-gnu-gcc -print-sysroot)
-qemu-aarch64 -L $SYSROOT ./hello-rpi4
-```
+**What went wrong once:** the first build used 17 parallel jobs and ran out of memory while compiling GCC (the PC froze). Since then every build is capped at 4 jobs, and Docker containers are stopped before a big build.
 
 ## T3: a new system call
 
-Plan: a `helloworld` syscall that prints "Hello World" from the kernel.
-1. x86_64, Linux 6.6 LTS, tested in `qemu-system-x86_64` with a tiny initramfs.
-2. Same syscall ported to ARM (`arch/arm/tools/syscall.tbl`), applied by Buildroot and Yocto to the BBB kernel.
+`./t3/t3-syscall.sh x86|bbb|rpi4`
 
-## T4 to T6 (planned)
+A `helloworld` system call that prints `Hello World.` from the kernel and returns 0.
 
-- **T4 Buildroot 2025.02.x** for the BBB: kernel 6.12 (`omap2plus`), U-Boot 2024.04 (`MLO` + `u-boot.img`), my T2 toolchain as external toolchain, syscall patch, `BR2_EXTERNAL` tree.
-- **T5 Yocto 6.0 "Wrynose"**: `beaglebone-yocto` and `raspberrypi4-64`, own layer with a Hello World recipe and the syscall patch.
-- **T6** one SD card:
+| Step | x86_64 (graded) | BBB (ARM 32-bit) | Pi 4 (AArch64) |
+| --- | --- | --- | --- |
+| Kernel | Linux 6.6 LTS | Linux 6.6 LTS | Linux 6.6 LTS |
+| Patch | `0001-helloworld-syscall-x86_64.patch` | `0002-helloworld-syscall-arm.patch` | `0003-helloworld-syscall-arm64.patch` |
+| Syscall table | `arch/x86/entry/syscalls/syscall_64.tbl` | `arch/arm/tools/syscall.tbl` | `include/uapi/asm-generic/unistd.h` (6.6) |
+| Compiler | `gcc` | my `arm-cortex_a8-linux-gnueabihf-` | my `aarch64-rpi4-linux-gnu-` |
+| Kernel config | `x86_64_defconfig` | `vexpress_defconfig` | `defconfig` |
+| QEMU | `qemu-system-x86_64` + KVM | `qemu-system-arm -M vexpress-a9` | `qemu-system-aarch64 -M virt` |
 
-  | Partition | Content |
-  | --- | --- |
-  | p1 FAT32 | BBB: `MLO`, `u-boot.img`, kernels, DTBs, `extlinux/` · Pi 4: `start4.elf`, `config.txt`, `u-boot.bin`, kernel, DTB |
-  | p2 ext4 | BBB Buildroot rootfs |
-  | p3 ext4 | BBB Yocto rootfs |
-  | p5, p6 ext4 | Pi 4 rootfs |
+Files changed in the kernel (x86_64): new folder `helloworld/` (`helloworld.c` with `SYSCALL_DEFINE0(helloworld)`, `Makefile` with `obj-y := helloworld.o`), `Kbuild` (`obj-y += helloworld/`), `Makefile` (`EXTRAVERSION`), `include/linux/syscalls.h` (prototype), `syscall_64.tbl` (number **454**: 453 is the last one used in 6.6).
 
-  Each board's boot ROM looks for different files on the same FAT partition, so both can boot from one card.
+The test program `program.c` calls `syscall(454)`, prints the return value, then powers the VM off. It is compiled `-static` and becomes `/init` of a one-file initramfs, so the VM runs nothing else. Expected console:
+```
+Linux version 6.6.x-hama ...
+Run /init as init process
+Hello World.
+System call .: sys_helloworld :. returned 0
+reboot: Power down
+```
+
+**Why QEMU and not `make install` on the PC:** a hand-built kernel installed as the PC's main kernel can leave it unbootable (no GRUB on Pop!_OS, old drivers, Secure Boot). In QEMU, a crash just closes a window. The teacher accepted QEMU + KVM and Linux 6.6.
+
+**Do not run `program` on the PC itself:** on kernels 6.7 and newer, number 454 is `futex_wake`. A syscall number is part of the kernel ABI and differs between kernels and architectures.
+
+## T4: Buildroot image
+
+`./t4/t4-buildroot.sh bbb|rpi4` (add `menuconfig` as a second argument to change the config and save it)
+
+- Buildroot **2025.02.6** (fixed tag: same input, same image), one output folder per board (`output-bbb/`, `output-rpi4/`).
+- Config: my `t4/configs/<board>_defconfig` if present, otherwise Buildroot's `beaglebone_defconfig` / `raspberrypi4_64_defconfig`.
+- BBB config from the Bootlin lab: Cortex-A8, EABIhf, kernel 6.12.47 `omap2plus`, DTB `ti/omap/am335x-boneblack`, U-Boot 2024.04 `am335x_evm` with SPL `MLO` + `u-boot.img`, BusyBox root filesystem.
+- Optional `t4/external/` (BR2_EXTERNAL) for my own packages and the ARM syscall patch.
+- The script does **not** write the SD card. It prints the `lsblk` + `dd` commands to type, because a wrong `/dev` name wipes a disk.
+
+**BBB boot chain:** AM335x ROM → `MLO` (U-Boot SPL, sets up the DDR RAM) → `u-boot.img` → `extlinux/extlinux.conf` → `zImage` + `am335x-boneblack.dtb` → `/sbin/init` (BusyBox).
+
+**Pi 4 boot chain:** EEPROM bootloader → `start4.elf` (GPU firmware) → `config.txt` → `Image` + `bcm2711-rpi-4-b.dtb` → `/sbin/init`.
+
+---
 
 ## Build machine
 
 - Pop!_OS, zsh, 15 GB RAM.
-- Always **4 parallel jobs** and **one big build at a time**: an earlier build with 17 jobs ran out of memory and froze the PC.
+- **4 parallel jobs** and **one big build at a time**.
 
 ## References
 
 - Bootlin, *Embedded Linux* and *Buildroot* training materials: https://bootlin.com/training/
 - crosstool-NG: https://crosstool-ng.github.io/
+- Linux kernel, adding a new system call: https://docs.kernel.org/process/adding-syscalls.html
+- Buildroot manual: https://buildroot.org/downloads/manual/manual.html
 - QEMU documentation: https://www.qemu.org/docs/master/
-- Yocto Project documentation: https://docs.yoctoproject.org/

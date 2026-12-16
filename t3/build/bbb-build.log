@@ -1,0 +1,14 @@
+make[1]: Entering directory '/home/yerba7/development/embedded-linux-bbb-labs/t3/build/bbb'
+  GEN     Makefile
+  CALL    /home/yerba7/development/embedded-linux-bbb-labs/t3/linux-6.6/scripts/checksyscalls.sh
+  MODPOST vmlinux.symvers
+  UPD     include/generated/utsversion.h
+  CC      init/version-timestamp.o
+  LD      .tmp_vmlinux.kallsyms1
+arm-linux-gnueabihf-ld : arch/arm/kernel/entry-common.o : dans la fonction « __sys_trace_return » :
+/home/yerba7/development/embedded-linux-bbb-labs/t3/linux-6.6/arch/arm/kernel/entry-common.S:316:(.entry.text+0x980) : référence indéfinie vers « sys_lab_hello »
+make[3]: *** [/home/yerba7/development/embedded-linux-bbb-labs/t3/linux-6.6/scripts/Makefile.vmlinux:37: vmlinux] Error 1
+make[2]: *** [/home/yerba7/development/embedded-linux-bbb-labs/t3/linux-6.6/Makefile:1187: vmlinux] Error 2
+make[1]: *** [/home/yerba7/development/embedded-linux-bbb-labs/t3/linux-6.6/Makefile:234: __sub-make] Error 2
+make[1]: Leaving directory '/home/yerba7/development/embedded-linux-bbb-labs/t3/build/bbb'
+make: *** [Makefile:234: __sub-make] Error 2

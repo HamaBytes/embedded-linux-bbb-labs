@@ -1,51 +1,90 @@
-# Big sources and build output: never commit, they are re-downloaded or rebuilt
+# Only sources, configs, patches, scripts and notes go in this repo.
+# Everything below is downloaded or rebuilt by the tN/*.sh scripts.
+
+# --- T1: compiled demo programs
+t1/build-*/
+
+# --- T2: crosstool-NG sources, install, build dirs, toolchains
 t2/crosstool-ng/
 t2/ct-ng-1.*/
+t2/test/build-*/
 **/.build/
-**/build.log
-**/.config.old
-**/.config.before-olddefconfig
 x-tools/
-src/
-*.tar
-*.tar.*
-*.zip
 
-# Kernel, U-Boot, Buildroot, Yocto trees and outputs
+# --- T3: kernel trees, build output, test initramfs
 **/linux/
 **/linux-*/
-**/u-boot/
-**/u-boot-*/
+t3/rootfs-*/
+t3/build-*.log
+
+# --- T4/T5: Buildroot and Yocto trees and outputs
 **/buildroot/
-**/buildroot-output*/
+**/buildroot-*/
 **/output/
+**/output-*/
+**/dl/
+**/downloads/
 **/poky/
+**/bitbake/
 **/build/tmp/
 **/build/sstate-cache/
-**/downloads/
-**/dl/
+**/build/cache/
+**/u-boot/
+**/u-boot-*/
 
-# Compiled programs and objects
+# --- Build logs (big). The short qemu-*.log files stay: they are T3 evidence.
+build.log
+**/build.log
+**/build.log.*
+
+# --- Kernel / Buildroot config backups
+**/.config.old
+**/.config.before-olddefconfig
+
+# --- Archives and binaries
+*.tar
+*.tar.*
+*.tgz
+*.zip
 *.o
 *.ko
 *.a
 *.so
+*.so.*
 *.elf
+*.img
+*.wic
+*.wic.*
+*.cpio
+*.dtb
+zImage
+bzImage
+Image
+MLO
+u-boot.img
+hello_native
 hello_arm
 hello_arm_static
-hello_native
 hello-bbb
 hello-bbb-cpp
 hello-rpi4
 hello-rpi4-cpp
-*.img
-*.wic
-zImage
-Image
-*.dtb
+t3/program
+t3/a.out
 
-# Editors / IDE
+# --- Editors, IDE, OS
 .idea/
 .vscode/
 *.swp
 *~
+.DS_Store
+__pycache__/
+
+# --- Secrets: never commit
+.env
+*.pem
+*.key
+id_rsa*
+
+# --- Large third-party PDFs (download them from their source instead)
+embedded-linux-slides.pdf
