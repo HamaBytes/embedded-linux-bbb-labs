@@ -1,0 +1,60 @@
+==================================================================
+ T4 proof: Buildroot image for bbb (t4/buildroot/output)
+ Date: 2026-12-16 01:34 CET   Host: Linux 7.0.11-76070011-generic x86_64
+ Repo: 205c4cb
+==================================================================
+
+==> Configuration
+  PASS  Buildroot config exists
+  FAIL  defconfig saved in repo (t4/configs/bbb_defconfig)
+        Buildroot commit: 8356a817 2026-12-07
+        BR2_cortex_a8=y
+        BR2_ARM_EABIHF=y
+        BR2_TOOLCHAIN_EXTERNAL_BOOTLIN=y
+        BR2_JLEVEL=0
+        BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE="6.18.56"
+        BR2_LINUX_KERNEL_DEFCONFIG="omap2plus"
+        BR2_TARGET_UBOOT_BOARD_DEFCONFIG="am335x_evm"
+  PASS  target CPU Cortex-A8
+
+==> Images produced
+        total 133M
+        -rwxr-xr-x 1 yerba7 yerba7  69K déc.   7 16:17 am335x-boneblack.dtb
+        -rwxr-xr-x 1 yerba7 yerba7  69K déc.   7 16:17 am335x-boneblack-wireless.dtb
+        -rwxr-xr-x 1 yerba7 yerba7  68K déc.   7 16:17 am335x-boneblue.dtb
+        -rwxr-xr-x 1 yerba7 yerba7  66K déc.   7 16:17 am335x-bone.dtb
+        -rwxr-xr-x 1 yerba7 yerba7  66K déc.   7 16:17 am335x-bonegreen.dtb
+        -rwxr-xr-x 1 yerba7 yerba7  66K déc.   7 16:17 am335x-bonegreen-eco.dtb
+        -rwxr-xr-x 1 yerba7 yerba7  67K déc.   7 16:17 am335x-bonegreen-wireless.dtb
+        -rwxr-xr-x 1 yerba7 yerba7  72K déc.   7 16:17 am335x-evm.dtb
+        -rwxr-xr-x 1 yerba7 yerba7  70K déc.   7 16:17 am335x-evmsk.dtb
+        -rw-r--r-- 1 yerba7 yerba7  16M déc.   7 16:17 boot.vfat
+        drwxr-xr-x 2 yerba7 yerba7 4,0K déc.   7 16:17 extlinux
+        -rw-r--r-- 1 yerba7 yerba7 108K déc.   7 15:58 MLO
+        -rw-r--r-- 1 yerba7 yerba7  60M déc.   7 16:17 rootfs.ext2
+        lrwxrwxrwx 1 yerba7 yerba7   11 déc.   7 16:17 rootfs.ext4 -> rootfs.ext2
+        -rw-r--r-- 1 yerba7 yerba7  33M déc.   7 16:17 rootfs.tar
+        -rw-r--r-- 1 yerba7 yerba7  77M déc.   7 16:17 sdcard.img
+        -rw-r--r-- 1 yerba7 yerba7 2,0M déc.   7 15:58 u-boot.img
+        -rw-r--r-- 1 yerba7 yerba7  434 déc.   7 16:17 uEnv.txt
+        -rw-r--r-- 1 yerba7 yerba7 7,5M déc.   7 16:17 zImage
+  PASS  MLO (U-Boot SPL, loaded by the AM335x ROM)
+  PASS  u-boot.img
+  PASS  zImage (kernel)
+  PASS  am335x-boneblack.dtb
+  PASS  extlinux/extlinux.conf (U-Boot boot menu)
+  PASS  sdcard.img (ready to write with dd)
+        partitions in sdcard.img:
+          /home/yerba7/development/embedded-linux-bbb-labs/t4/buildroot/output/images/sdcard.img1 *            1   32768    32768    16M  c W95 FAT32 (LBA)
+          /home/yerba7/development/embedded-linux-bbb-labs/t4/buildroot/output/images/sdcard.img2          32769 1081344  1048576   512M 83 Linux
+
+==> Root filesystem is for the board's CPU
+        busybox: ELF 32-bit LSB pie executable, ARM, EABI5 version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-armhf.so.3, for GNU/Linux 3.2.0, stripped
+  PASS  BusyBox is 32-bit ARM
+        rootfs size: 33M
+
+==> Boot on the real board (serial log)
+  FAIL  no t4/boot-bbb.log yet. Record one while booting the board:
+              picocom -b 115200 --logfile t4/boot-bbb.log /dev/ttyUSB0
+
+RESULT t4 bbb: 9 passed, 2 failed

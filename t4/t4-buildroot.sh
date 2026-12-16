@@ -9,11 +9,11 @@
 #                                  if missing: Buildroot's own beaglebone_defconfig / raspberrypi4_64_defconfig
 #   t4/external/                   optional BR2_EXTERNAL tree (my packages, board files, patches)
 #
-# Output:  <buildroot>/output-<board>/images/
-#
-# Override the paths if needed:
-#   BR_SRC=~/buildroot-labs/buildroot   where Buildroot is cloned (default, same as the Bootlin lab)
-#   BR_OUT=~/buildroot-labs/buildroot/output ./t4/t4-buildroot.sh bbb   # reuse the Lab 1 build
+# Layout:
+#   t4/buildroot/                      Buildroot, pinned commit (ignored by the repo)
+#   t4/buildroot/output/images/        BBB result   (in-tree build, as in my first build)
+#   t4/buildroot/output-rpi4/images/   Pi 4 result  (out-of-tree build, O=)
+#   t4/configs/<board>_defconfig       saved config (committed)
 #
 # Writing the SD card is NOT done here on purpose: a wrong /dev name wipes a disk.
 # Safe to run again: Buildroot only rebuilds what changed.
@@ -27,9 +27,16 @@ set_board "${1:-}"
 ACTION="${2:-build}"
 need_cmds git make gcc g++ patch perl rsync wget cpio unzip bc file
 
-BR_VERSION=2025.02.6
-BR_SRC="${BR_SRC:-$HOME/buildroot-labs/buildroot}"
-BR_OUT="${BR_OUT:-$BR_SRC/output-$BOARD}"
+# The exact Buildroot commit I built with (master, 7 Dec 2026). Same commit = same package versions.
+BR_REF="${BR_REF:-8356a8176db13e65dc528ae6f448e4ab2a643996}"
+BR_SRC="${BR_SRC:-$REPO/t4/buildroot}"
+if [[ $BOARD == bbb ]]; then
+    BR_OUT="$BR_SRC/output"          # in-tree: .config is $BR_SRC/.config
+    CONFIG_FILE="$BR_SRC/.config"
+else
+    BR_OUT="$BR_SRC/output-$BOARD"   # out-of-tree: .config is in the output folder
+    CONFIG_FILE="$BR_OUT/.config"
+fi
 MY_DEFCONFIG="$REPO/t4/configs/${BOARD}_defconfig"
 EXTERNAL="$REPO/t4/external"
 
@@ -39,19 +46,20 @@ case "$BOARD" in
 esac
 
 # ---------------------------------------------------------------------------
-step "1. Buildroot $BR_VERSION in $BR_SRC"
+step "1. Buildroot (commit ${BR_REF:0:8}) in ${BR_SRC#"$REPO"/}"
 # ---------------------------------------------------------------------------
 if [[ -d "$BR_SRC/.git" ]]; then
-    ok "already cloned ($(git -C "$BR_SRC" describe --tags 2>/dev/null || echo unknown version))"
+    ok "already cloned, at $(git -C "$BR_SRC" log -1 --format='%h %cd' --date=short)"
 else
     mkdir -p "$(dirname "$BR_SRC")"
     run git clone https://gitlab.com/buildroot.org/buildroot.git "$BR_SRC"
-    # A fixed tag pins every package version: same input, same image.
-    run git -C "$BR_SRC" checkout -b "hama-$BR_VERSION" "$BR_VERSION"
+    # A fixed commit pins every package version: same input, same image.
+    run git -C "$BR_SRC" checkout -b hama "$BR_REF"
 fi
 
 # Every make call goes through this: output folder per board, optional external tree.
-BR_MAKE=(make -C "$BR_SRC" O="$BR_OUT")
+BR_MAKE=(make -C "$BR_SRC")
+[[ $BR_OUT != "$BR_SRC/output" ]] && BR_MAKE+=(O="$BR_OUT")
 if [[ -f "$EXTERNAL/external.desc" ]]; then
     BR_MAKE+=(BR2_EXTERNAL="$EXTERNAL")
     ok "using BR2_EXTERNAL tree t4/external"
@@ -60,8 +68,8 @@ fi
 # ---------------------------------------------------------------------------
 step "2. Configuration"
 # ---------------------------------------------------------------------------
-if [[ -f "$BR_OUT/.config" ]]; then
-    ok "existing config in $BR_OUT/.config"
+if [[ -f "$CONFIG_FILE" ]]; then
+    ok "existing config ${CONFIG_FILE#"$REPO"/}"
 elif [[ -f "$MY_DEFCONFIG" ]]; then
     run "${BR_MAKE[@]}" BR2_DEFCONFIG="$MY_DEFCONFIG" defconfig
 else
@@ -70,17 +78,16 @@ else
 fi
 
 # Cap the parallel jobs inside each package build (Buildroot's own setting, not make -j).
-sed -i "s/^BR2_JLEVEL=.*/BR2_JLEVEL=$JOBS/" "$BR_OUT/.config"
+sed -i "s/^BR2_JLEVEL=.*/BR2_JLEVEL=$JOBS/" "$CONFIG_FILE"
 "${BR_MAKE[@]}" -s olddefconfig >/dev/null
 grep -E '^BR2_(JLEVEL|cortex_a8|cortex_a72|TOOLCHAIN_EXTERNAL_PATH|LINUX_KERNEL_CUSTOM_VERSION_VALUE|TARGET_UBOOT_BOARD_DEFCONFIG)=' \
-    "$BR_OUT/.config" | sed 's/^/  /' || true
+    "$CONFIG_FILE" | sed 's/^/  /' || true
 
-if [[ "$ACTION" == menuconfig ]]; then
-    run "${BR_MAKE[@]}" menuconfig
-    mkdir -p "$REPO/t4/configs"
-    run "${BR_MAKE[@]}" BR2_DEFCONFIG="$MY_DEFCONFIG" savedefconfig
-    ok "config saved to t4/configs/${BOARD}_defconfig (commit it)"
-fi
+[[ "$ACTION" == menuconfig ]] && run "${BR_MAKE[@]}" menuconfig
+# Keep a short copy of the config in the repo: that is what makes the image reproducible.
+mkdir -p "$REPO/t4/configs"
+"${BR_MAKE[@]}" -s BR2_DEFCONFIG="$MY_DEFCONFIG" savedefconfig >/dev/null
+ok "config saved to t4/configs/${BOARD}_defconfig (commit it)"
 
 # ---------------------------------------------------------------------------
 step "3. Build (first time: 30 to 90 min)"

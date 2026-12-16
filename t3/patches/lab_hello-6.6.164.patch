@@ -1,0 +1,38 @@
+diff --git a/arch/arm/tools/syscall.tbl b/arch/arm/tools/syscall.tbl
+index c572d6c3d..d4442c7ba 100644
+--- a/arch/arm/tools/syscall.tbl
++++ b/arch/arm/tools/syscall.tbl
+@@ -466,3 +466,4 @@
+ 450	common	set_mempolicy_home_node		sys_set_mempolicy_home_node
+ 451	common	cachestat			sys_cachestat
+ 452	common	fchmodat2			sys_fchmodat2
++453 common lab_hello sys_lab_hello
+\ No newline at end of file
+diff --git a/include/linux/syscalls.h b/include/linux/syscalls.h
+index 8109d9f0e..8563f19ce 100644
+--- a/include/linux/syscalls.h
++++ b/include/linux/syscalls.h
+@@ -1281,4 +1281,6 @@ int __sys_getsockopt(int fd, int level, int optname, char __user *optval,
+ 		int __user *optlen);
+ int __sys_setsockopt(int fd, int level, int optname, char __user *optval,
+ 		int optlen);
++asmlinkage long sys_helloworld(void);
++asmlinkage long sys_lab_hello(int x);
+ #endif
+diff --git a/kernel/sys.c b/kernel/sys.c
+index 04bd93528..2f5aeb2ea 100644
+--- a/kernel/sys.c
++++ b/kernel/sys.c
+@@ -2934,4 +2934,11 @@ COMPAT_SYSCALL_DEFINE1(sysinfo, struct compat_sysinfo __user *, info)
+ 		return -EFAULT;
+ 	return 0;
+ }
++
+ #endif /* CONFIG_COMPAT */
++SYSCALL_DEFINE1(lab_hello, int, x)
++{
++pr_info("lab_hello: called by PID %d with x=%d\n",
++task_pid_nr(current), x);
++return 2L * x;
++}
+\ No newline at end of file

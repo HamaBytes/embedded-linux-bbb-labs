@@ -5,17 +5,16 @@
 t1/build-*/
 
 # --- T2: crosstool-NG sources, install, build dirs, toolchains
+#     (t2/<board>/defconfig and .config ARE committed)
 t2/crosstool-ng/
 t2/ct-ng-1.*/
-t2/test/build-*/
 **/.build/
 x-tools/
 
-# --- T3: kernel trees, build output, test initramfs
+# --- T3: kernel tree (t3/build/<arch>/ hides itself: the kernel writes a .gitignore there)
 **/linux/
 **/linux-*/
-t3/rootfs-*/
-t3/build-*.log
+t3/build/initramfs-*/
 
 # --- T4/T5: Buildroot and Yocto trees and outputs
 **/buildroot/

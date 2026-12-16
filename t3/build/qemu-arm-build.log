@@ -1,106 +1,43 @@
-make[1]: Entering directory '/home/yerba7/development/embedded-linux-bbb-labs/t3/build/qemu-arm'
+make[1] : on entre dans le répertoire « /home/yerba7/development/embedded-linux-bbb-labs/t3/build/qemu-arm »
+  SYNC    include/config/auto.conf.cmd
   GEN     Makefile
-  CALL    /home/yerba7/development/embedded-linux-bbb-labs/t3/linux-6.6/scripts/checksyscalls.sh
-  CC      net/sunrpc/clnt.o
-  CC      net/sunrpc/xprt.o
-  CC      net/sunrpc/socklib.o
-  CC      net/sunrpc/xprtsock.o
-  CC      net/sunrpc/sched.o
-  CC      net/sunrpc/auth.o
-  CC      net/sunrpc/auth_null.o
-  CC      net/sunrpc/auth_tls.o
-  CC      net/sunrpc/auth_unix.o
-  CC      net/sunrpc/svc.o
-  CC      net/sunrpc/svcsock.o
-  CC      net/sunrpc/svcauth.o
-  CC      net/sunrpc/svcauth_unix.o
-  CC      net/sunrpc/addr.o
-  CC      net/sunrpc/rpcb_clnt.o
-  CC      net/sunrpc/timer.o
-  CC      net/sunrpc/xdr.o
-  CC      net/sunrpc/sunrpc_syms.o
-  CC      net/sunrpc/cache.o
-  CC      net/sunrpc/rpc_pipe.o
-  CC      net/sunrpc/sysfs.o
-  CC      net/sunrpc/svc_xprt.o
-  CC      net/sunrpc/xprtmultipath.o
-  CC      net/sunrpc/backchannel_rqst.o
-  CC      net/sunrpc/stats.o
-  CC      net/sunrpc/sysctl.o
-  CC      net/sunrpc/auth_gss/auth_gss.o
-  CC      net/sunrpc/auth_gss/gss_generic_token.o
-  CC      net/sunrpc/auth_gss/gss_mech_switch.o
-  CC      net/sunrpc/auth_gss/svcauth_gss.o
-  CC      net/sunrpc/auth_gss/gss_rpc_upcall.o
-  CC      net/sunrpc/auth_gss/gss_rpc_xdr.o
-  CC      net/sunrpc/auth_gss/trace.o
-  CC      net/sunrpc/auth_gss/gss_krb5_mech.o
-  CC      net/sunrpc/auth_gss/gss_krb5_seal.o
-  CC      net/sunrpc/auth_gss/gss_krb5_unseal.o
-  CC      net/sunrpc/auth_gss/gss_krb5_wrap.o
-  CC      net/sunrpc/auth_gss/gss_krb5_crypto.o
-  CC      net/sunrpc/auth_gss/gss_krb5_keys.o
-  AR      net/sunrpc/auth_gss/built-in.a
-  AR      net/sunrpc/built-in.a
-  AR      net/wireless/built-in.a
-  CC      net/rfkill/core.o
-  CC      net/rfkill/input.o
-  CC      net/rfkill/rfkill-gpio.o
-  AR      net/rfkill/built-in.a
-  CC      net/sysctl_net.o
-  CC      net/dns_resolver/dns_key.o
-  CC      net/dns_resolver/dns_query.o
-  AR      net/dns_resolver/built-in.a
-  CC      net/switchdev/switchdev.o
-  AR      net/switchdev/built-in.a
-  CC      net/handshake/alert.o
-  CC      net/handshake/genl.o
-  CC      net/handshake/netlink.o
-  CC      net/handshake/request.o
-  CC      net/handshake/tlshd.o
-  CC      net/handshake/trace.o
-  AR      net/handshake/built-in.a
-  AR      net/built-in.a
-  AR      built-in.a
-  AR      vmlinux.a
-  LD      vmlinux.o
-  OBJCOPY modules.builtin.modinfo
-  GEN     modules.builtin
-  MODPOST vmlinux.symvers
-  CC      .vmlinux.export.o
-  UPD     include/generated/utsversion.h
-  CC      init/version-timestamp.o
-  LD      .tmp_vmlinux.kallsyms1
-  NM      .tmp_vmlinux.kallsyms1.syms
-  KSYMS   .tmp_vmlinux.kallsyms1.S
-  AS      .tmp_vmlinux.kallsyms1.o
-  LD      .tmp_vmlinux.kallsyms2
-  NM      .tmp_vmlinux.kallsyms2.syms
-  KSYMS   .tmp_vmlinux.kallsyms2.S
-  AS      .tmp_vmlinux.kallsyms2.o
-  LD      vmlinux
-  NM      System.map
-  SORTTAB vmlinux
-  OBJCOPY arch/arm/boot/Image
-  Kernel: arch/arm/boot/Image is ready
-  LDS     arch/arm/boot/compressed/vmlinux.lds
-  AS      arch/arm/boot/compressed/head.o
-  GZIP    arch/arm/boot/compressed/piggy_data
-  AS      arch/arm/boot/compressed/piggy.o
-  CC      arch/arm/boot/compressed/misc.o
-  CC      arch/arm/boot/compressed/decompress.o
-  CC      arch/arm/boot/compressed/string.o
-  AS      arch/arm/boot/compressed/hyp-stub.o
-  CC      arch/arm/boot/compressed/fdt_rw.o
-  CC      arch/arm/boot/compressed/fdt_ro.o
-  CC      arch/arm/boot/compressed/fdt_wip.o
-  CC      arch/arm/boot/compressed/fdt.o
-  CC      arch/arm/boot/compressed/atags_to_fdt.o
-  CC      arch/arm/boot/compressed/fdt_check_mem_start.o
-  AS      arch/arm/boot/compressed/lib1funcs.o
-  AS      arch/arm/boot/compressed/ashldi3.o
-  AS      arch/arm/boot/compressed/bswapsdi2.o
-  LD      arch/arm/boot/compressed/vmlinux
-  OBJCOPY arch/arm/boot/zImage
-  Kernel: arch/arm/boot/zImage is ready
-make[1]: Leaving directory '/home/yerba7/development/embedded-linux-bbb-labs/t3/build/qemu-arm'
+*
+* Restart config...
+*
+*
+* GCC plugins
+*
+GCC plugins (GCC_PLUGINS) [Y/n/?] (NEW) Y
+  Generate some entropy during boot and runtime (GCC_PLUGIN_LATENT_ENTROPY) [N/y/?] (NEW) n
+*
+* Kernel hardening options
+*
+Randomize layout of sensitive kernel structures
+> 1. Disable structure layout randomization (RANDSTRUCT_NONE)
+  2. Fully randomize structure layout (RANDSTRUCT_FULL) (NEW)
+  3. Limit randomization of structure layout to cache-lines (RANDSTRUCT_PERFORMANCE) (NEW)
+choice[1-3?]: 3
+  GEN     Makefile
+  GENSEED scripts/basic/randstruct.seed
+  UPD     include/generated/compile.h
+  SEEDHDR scripts/gcc-plugins/randomize_layout_seed.h
+  HOSTCC  scripts/genksyms/genksyms.o
+  HOSTCXX scripts/gcc-plugins/randomize_layout_plugin.so
+  YACC    scripts/genksyms/parse.tab.[ch]
+  LEX     scripts/genksyms/lex.lex.c
+  HOSTCC  scripts/genksyms/parse.tab.o
+In file included from /home/yerba7/development/embedded-linux-bbb-labs/t3/linux-6.6/scripts/gcc-plugins/gcc-common.h:95,
+                 from /home/yerba7/development/embedded-linux-bbb-labs/t3/linux-6.6/scripts/gcc-plugins/randomize_layout_plugin.c:19:
+/home/yerba7/x-tools/arm-cortex_a8-linux-gnueabihf/lib/gcc/arm-cortex_a8-linux-gnueabihf/16.2.0/plugin/include/builtins.h:23:10: fatal error: mpc.h: Aucun fichier ou dossier de ce nom
+   23 | #include <mpc.h>
+      |          ^~~~~~~
+compilation terminated.
+make[4]: *** [/home/yerba7/development/embedded-linux-bbb-labs/t3/linux-6.6/scripts/gcc-plugins/Makefile:54 : scripts/gcc-plugins/randomize_layout_plugin.so] Erreur 1
+make[3]: *** [/home/yerba7/development/embedded-linux-bbb-labs/t3/linux-6.6/scripts/Makefile.build:480 : scripts/gcc-plugins] Erreur 2
+make[3]: *** Attente des tâches non terminées....
+  HOSTCC  scripts/genksyms/lex.lex.o
+  HOSTLD  scripts/genksyms/genksyms
+make[2]: *** [/home/yerba7/development/embedded-linux-bbb-labs/t3/linux-6.6/Makefile:1208 : scripts] Erreur 2
+make[1]: *** [/home/yerba7/development/embedded-linux-bbb-labs/t3/linux-6.6/Makefile:234 : __sub-make] Erreur 2
+make[1] : on quitte le répertoire « /home/yerba7/development/embedded-linux-bbb-labs/t3/build/qemu-arm »
+make: *** [Makefile:234 : __sub-make] Erreur 2

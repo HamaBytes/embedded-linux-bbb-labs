@@ -1,0 +1,34 @@
+==================================================================
+ T2 proof: my crosstool-NG toolchain aarch64-rpi4-linux-gnu
+ Date: 2026-12-16 01:34 CET   Host: Linux 7.0.11-76070011-generic x86_64
+ Repo: 205c4cb
+==================================================================
+
+==> Toolchain installed
+  PASS  aarch64-rpi4-linux-gnu-gcc in /home/yerba7/x-tools
+  PASS  aarch64-rpi4-linux-gnu-g++ (C++ enabled)
+  PASS  aarch64-rpi4-linux-gnu-gdb (cross debugger)
+  PASS  defconfig saved in repo (t2/rpi4/defconfig)
+
+==> How it was built
+        version: aarch64-rpi4-linux-gnu-gcc (crosstool-NG 1.29.0) 16.2.0
+  PASS  built by crosstool-NG 1.29.0
+  PASS  CPU = Cortex-A72
+  PASS  C and C++ languages
+        sysroot: /home/yerba7/x-tools/aarch64-rpi4-linux-gnu/aarch64-rpi4-linux-gnu/sysroot
+        C library: /home/yerba7/x-tools/aarch64-rpi4-linux-gnu/aarch64-rpi4-linux-gnu/sysroot/lib64/libc.so.6
+  PASS  glibc in sysroot
+        kernel headers: 6.6.142
+  PASS  kernel headers are 6.6
+
+==> Compile and run C and C++
+  PASS  C program compiles
+  PASS  C++ program compiles
+        file: ELF 64-bit LSB executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, for GNU/Linux 6.6.142, with debug_info, not stripped
+  PASS  output is AArch64
+        C run: Hello from my own toolchain
+  PASS  C program runs in QEMU
+        C++ run: C++ OK, size=3
+  PASS  C++ program runs in QEMU (libstdc++ works)
+
+RESULT t2 rpi4: 14 passed, 0 failed

@@ -2,9 +2,9 @@
 # proof/proof.sh: prove that each task works, without rebuilding anything big.
 #
 # Usage:   ./proof/proof.sh t1 bbb        # one task, one board
-#          ./proof/proof.sh t3 x86        # T3 targets: x86 | bbb | rpi4
+#          ./proof/proof.sh t3 arm        # T3 targets: arm (= bbb) | x86
 #          ./proof/proof.sh t2 both       # both boards
-#          ./proof/proof.sh all           # T1, T2, T4 on both boards + T3 on x86
+#          ./proof/proof.sh all           # T1, T2, T4 on both boards + T3 arm and x86
 #
 # Every check prints PASS or FAIL. The whole output is saved to
 #   proof/logs/<task>-<target>-<date>.txt
@@ -103,7 +103,7 @@ proof_t2() {
     [[ -x "$gcc" ]] || { fail "build it with ./t2/t2-toolchain.sh $BOARD"; return; }
     check "$TUPLE-g++ (C++ enabled)" test -x "$gxx"
     check "$TUPLE-gdb (cross debugger)" test -x "$TOOLCHAIN_BIN/$TUPLE-gdb"
-    check "defconfig saved in repo (t2/$BOARD-defconfig)" test -f "$REPO/t2/$BOARD-defconfig"
+    check "defconfig saved in repo (t2/$BOARD/defconfig)" test -f "$REPO/t2/$BOARD/defconfig"
 
     step "How it was built"
     local ver conf sysroot
@@ -148,110 +148,117 @@ proof_t2() {
 
 # ===========================================================================
 proof_t3() {
-    local target="$1" ksrc table image qemu_sys
-    local t3="$REPO/t3"
+    local target="$1"
+    [[ $target == bbb ]] && target=arm
+    local t3="$REPO/t3" ksrc="$REPO/t3/linux-6.6" build image qemu_sys
     case "$target" in
-        x86)  ksrc="$t3/linux-6.6";      table=arch/x86/entry/syscalls/syscall_64.tbl
-              image=arch/x86/boot/bzImage; qemu_sys=qemu-system-x86_64 ;;
-        bbb)  ksrc="$t3/linux-6.6-bbb";  table=arch/arm/tools/syscall.tbl
-              image=arch/arm/boot/zImage;  qemu_sys=qemu-system-arm ;;
-        rpi4) ksrc="$t3/linux-6.6-rpi4"; table=include/uapi/asm-generic/unistd.h
-              image=arch/arm64/boot/Image; qemu_sys=qemu-system-aarch64 ;;
-        *)    fail "T3 target must be x86, bbb or rpi4"; return ;;
+        arm) build="$t3/build/qemu-arm"; image=arch/arm/boot/zImage;  qemu_sys=qemu-system-arm ;;
+        x86) build="$t3/build/x86_64";   image=arch/x86/boot/bzImage; qemu_sys=qemu-system-x86_64 ;;
+        *)   fail "T3 target must be arm (bbb) or x86"; return ;;
     esac
-    header "T3 proof: helloworld system call, target $target"
+    header "T3 proof: lab_hello system call, target $target"
 
-    step "Objective 1: helloworld/ folder and its files"
-    check "kernel tree ${ksrc#"$REPO"/} exists" test -d "$ksrc"
+    step "1. Source change: the syscall is in the kernel files"
+    check "kernel tree t3/linux-6.6 exists" test -d "$ksrc"
     [[ -d "$ksrc" ]] || { fail "run ./t3/t3-syscall.sh $target first"; return; }
-    check "helloworld/helloworld.c exists" test -f "$ksrc/helloworld/helloworld.c"
-    check "helloworld/Makefile exists" test -f "$ksrc/helloworld/Makefile"
-    expect "SYSCALL_DEFINE0(helloworld) in helloworld.c" "SYSCALL_DEFINE0\(helloworld\)" \
-        "$(cat "$ksrc/helloworld/helloworld.c" 2>/dev/null)"
-
-    step "Objective 2: syscall added in the right kernel files"
-    expect "Kbuild descends into helloworld/" "helloworld/" "$(cat "$ksrc/Kbuild" 2>/dev/null)"
-    expect "prototype in include/linux/syscalls.h" "sys_helloworld" \
-        "$(cat "$ksrc/include/linux/syscalls.h" 2>/dev/null)"
-    local line
-    line="$(grep -n helloworld "$ksrc/$table" 2>/dev/null | head -2)"
-    show "$table" "${line:-not found}"
-    expect "number registered in $table" "helloworld" "$line"
-    echo "        git diff --stat:"
-    (cd "$ksrc" && git add -N helloworld 2>/dev/null; git diff --stat | sed 's/^/          /')
-    check "patch saved in t3/" compgen -G "$t3/000*-helloworld-syscall-*.patch"
-
-    step "Objective 3: kernel compiled"
-    check "$image exists" test -f "$ksrc/$image"
     show "kernel version" "$(make -s -C "$ksrc" kernelversion 2>/dev/null)"
-    [[ -f "$ksrc/$image" ]] && show "image" "$(file -b "$ksrc/$image" | cut -c1-90)"
-    line="$(grep -i 'sys_helloworld' "$ksrc/System.map" 2>/dev/null | head -3 | tr '\n' ' ')"
-    show "System.map" "${line:-not found}"
-    expect "sys_helloworld is linked into the kernel" "sys_helloworld" "$line"
+    local line
+    line="$(grep -n lab_hello "$ksrc/arch/arm/tools/syscall.tbl" 2>/dev/null)"
+    show "arch/arm/tools/syscall.tbl" "${line:-not found}"
+    expect "number 453 registered for ARM" "453[[:space:]]+common[[:space:]]+lab_hello" "$line"
+    line="$(grep -n 'sys_lab_hello' "$ksrc/include/linux/syscalls.h" 2>/dev/null)"
+    show "include/linux/syscalls.h" "${line:-not found}"
+    expect "prototype declared" "sys_lab_hello\(int x\)" "$line"
+    line="$(grep -n -A4 'SYSCALL_DEFINE1(lab_hello' "$ksrc/kernel/sys.c" 2>/dev/null)"
+    echo "        kernel/sys.c:"; sed 's/^/          /' <<<"$line"
+    expect "SYSCALL_DEFINE1(lab_hello, int, x) in kernel/sys.c" "SYSCALL_DEFINE1\(lab_hello" "$line"
+    expect "returns 2 * x" "return 2L? ?\* ?x" "$line"
+    check "patch saved in repo (t3/patches/)" compgen -G "$t3/patches/*.patch"
 
-    step "Objective 4: boot in QEMU, syscall prints Hello World"
-    local initrd="$t3/initramfs-$target.cpio"
-    check "initramfs-$target.cpio exists" test -f "$initrd"
+    step "2. Kernel compiled"
+    check "${image} built in ${build#"$REPO"/}" test -f "$build/$image"
+    [[ -f "$build/$image" ]] && show image "$(file -b "$build/$image" | cut -c1-90)"
+    line="$(grep 'sys_lab_hello' "$build/System.map" 2>/dev/null | head -2 | tr '\n' ' ')"
+    show "System.map" "${line:-not found}"
+    expect "sys_lab_hello linked into the kernel" "sys_lab_hello" "$line"
+
+    step "3. Boot in QEMU and call it"
     command -v "$qemu_sys" >/dev/null || { fail "$qemu_sys not installed"; return; }
-    [[ -f "$initrd" && -f "$ksrc/$image" ]] || return
-    local args=(-nographic -no-reboot -initrd "$initrd" -kernel "$ksrc/$image")
-    case "$target" in
-        x86)  [[ -w /dev/kvm ]] && args+=(-enable-kvm -cpu host)
-              args+=(-m 512M -append "console=ttyS0 rdinit=/init") ;;
-        bbb)  args+=(-M vexpress-a9 -m 256M -dtb "$ksrc/arch/arm/boot/dts/arm/vexpress-v2p-ca9.dtb"
-                     -append "console=ttyAMA0 rdinit=/init") ;;
-        rpi4) args+=(-M virt -cpu cortex-a72 -m 512M -append "console=ttyAMA0 rdinit=/init") ;;
-    esac
-    local out
-    # timeout: if the VM hangs, the proof fails instead of blocking forever
-    out="$(timeout 180 "$qemu_sys" "${args[@]}" </dev/null 2>&1)"
-    echo "        console (relevant lines):"
-    grep -E "Linux version|Run /init|Hello World|returned|Power down|panic" <<<"$out" | sed 's/^/          /'
-    expect "booted my kernel" "Linux version" "$out"
-    expect "kernel printed Hello World (printk)" "Hello World" "$out"
-    expect "syscall returned 0 to user space" "returned 0" "$out"
+    [[ -f "$build/$image" ]] || return
+    local out initrd
+    if [[ $target == arm ]]; then
+        initrd="$t3/build/initramfs-arm.cpio"
+        check "initramfs-arm.cpio exists (made by t3-syscall.sh arm)" test -f "$initrd"
+        [[ -f "$initrd" ]] || return
+        out="$(timeout 180 "$qemu_sys" -M vexpress-a9 -m 256M -nographic -no-reboot \
+            -kernel "$build/$image" -dtb "$build/arch/arm/boot/dts/arm/vexpress-v2p-ca9.dtb" \
+            -initrd "$initrd" -append "console=ttyAMA0 rdinit=/init panic=-1" </dev/null 2>&1)"
+        echo "        console (relevant lines):"
+        grep -E "Linux version|Run /init|lab_hello|Calling|Returned|SUCCESS|FAILURE|failed|panic|powering" <<<"$out" | sed 's/^/          /'
+        expect "my kernel booted" "Linux version 6\.6" "$out"
+        expect "kernel log: lab_hello called with x=21" "lab_hello: called by PID [0-9]+ with x=21" "$out"
+        expect "user space got 42 back" "Returned value: 42" "$out"
+        expect "test program says SUCCESS" "SUCCESS: lab_hello works" "$out"
+    else
+        initrd="$t3/build/rootfs.cpio.gz"
+        check "rootfs.cpio.gz exists" test -f "$initrd"
+        [[ -f "$initrd" ]] || return
+        local kvm=(); [[ -w /dev/kvm ]] && kvm=(-enable-kvm -cpu host)
+        # stdin is empty, so the BusyBox shell exits, init dies, panic=-1 reboots, -no-reboot stops QEMU
+        out="$(timeout 120 "$qemu_sys" "${kvm[@]}" -m 512M -nographic -no-reboot \
+            -kernel "$build/$image" -initrd "$initrd" -append "console=ttyS0 panic=-1" </dev/null 2>&1)"
+        echo "        console (relevant lines):"
+        grep -E "Linux version|Run /init|Welcome|Mounting|successfully" <<<"$out" | sed 's/^/          /'
+        expect "my kernel booted" "Linux version 6\.6" "$out"
+        expect "init script ran" "Kernel successfully booted" "$out"
+    fi
 }
 
 # ===========================================================================
 proof_t4() {
     set_board "$1"
-    local br_src="${BR_SRC:-$HOME/buildroot-labs/buildroot}"
-    local out="${BR_OUT:-$br_src/output-$BOARD}"
+    local br_src="${BR_SRC:-$REPO/t4/buildroot}" out cfg
+    if [[ $BOARD == bbb ]]; then out="$br_src/output"; cfg="$br_src/.config"
+    else out="$br_src/output-$BOARD"; cfg="$out/.config"; fi
     local img="$out/images"
-    header "T4 proof: Buildroot image for $BOARD (${out})"
+    header "T4 proof: Buildroot image for $BOARD (${out#"$REPO"/})"
 
     step "Configuration"
-    check "Buildroot output exists" test -f "$out/.config"
-    [[ -f "$out/.config" ]] || { fail "run ./t4/t4-buildroot.sh $BOARD (or set BR_OUT)"; return; }
+    check "Buildroot config exists" test -f "$cfg"
+    [[ -f "$cfg" ]] || { fail "run ./t4/t4-buildroot.sh $BOARD"; return; }
     check "defconfig saved in repo (t4/configs/${BOARD}_defconfig)" test -f "$REPO/t4/configs/${BOARD}_defconfig"
-    show "Buildroot" "$(git -C "$br_src" describe --tags 2>/dev/null || echo unknown)"
-    grep -E '^BR2_(cortex_a8|cortex_a72|ARM_EABIHF|TOOLCHAIN_EXTERNAL_PATH|LINUX_KERNEL_CUSTOM_VERSION_VALUE|LINUX_KERNEL_INTREE_DTS_NAME|TARGET_UBOOT_BOARD_DEFCONFIG|JLEVEL)=' \
-        "$out/.config" | sed 's/^/        /'
+    show "Buildroot commit" "$(git -C "$br_src" log -1 --format='%h %cd' --date=short 2>/dev/null)"
+    grep -E '^BR2_(cortex_a8|cortex_a72|ARM_EABIHF|TOOLCHAIN_EXTERNAL_BOOTLIN|TOOLCHAIN_EXTERNAL_PATH|LINUX_KERNEL_CUSTOM_VERSION_VALUE|LINUX_KERNEL_DEFCONFIG|TARGET_UBOOT_BOARD_DEFCONFIG|JLEVEL)=' \
+        "$cfg" | sed 's/^/        /'
     if [[ $BOARD == bbb ]]; then
-        expect "target CPU Cortex-A8" "BR2_cortex_a8=y" "$(cat "$out/.config")"
+        expect "target CPU Cortex-A8" "BR2_cortex_a8=y" "$(cat "$cfg")"
     else
-        expect "target CPU Cortex-A72" "BR2_cortex_a72=y" "$(cat "$out/.config")"
+        expect "target CPU Cortex-A72" "BR2_cortex_a72=y" "$(cat "$cfg")"
     fi
 
     step "Images produced"
     ls -lh "$img" 2>/dev/null | sed 's/^/        /'
     if [[ $BOARD == bbb ]]; then
-        check "MLO (U-Boot SPL)" test -f "$img/MLO"
+        check "MLO (U-Boot SPL, loaded by the AM335x ROM)" test -f "$img/MLO"
         check "u-boot.img" test -f "$img/u-boot.img"
         check "zImage (kernel)" test -f "$img/zImage"
-        check "am335x-boneblack*.dtb" compgen -G "$img/am335x-boneblack*.dtb"
+        check "am335x-boneblack.dtb" test -f "$img/am335x-boneblack.dtb"
+        check "extlinux/extlinux.conf (U-Boot boot menu)" test -f "$img/extlinux/extlinux.conf"
     else
         check "Image (arm64 kernel)" test -f "$img/Image"
-        check "bcm2711-rpi-4-b.dtb" compgen -G "$img/bcm2711-rpi-4-b.dtb"
+        check "bcm2711-rpi-4-b.dtb" test -f "$img/bcm2711-rpi-4-b.dtb"
     fi
-    check "root filesystem (rootfs.tar, rootfs.ext4 or sdcard.img)" \
-        compgen -G "$img/rootfs.tar" -G "$img/rootfs.ext[24]" -G "$img/sdcard.img"
+    check "sdcard.img (ready to write with dd)" test -f "$img/sdcard.img"
+    if [[ -f "$img/sdcard.img" ]] && command -v fdisk >/dev/null; then
+        echo "        partitions in sdcard.img:"
+        fdisk -l "$img/sdcard.img" 2>/dev/null | grep -E "^$img|Device" | sed 's/^/          /'
+    fi
 
     step "Root filesystem is for the board's CPU"
     local bb
     bb="$(file -bL "$out/target/bin/busybox" 2>/dev/null)"; show busybox "${bb:-not found}"
-    [[ $BOARD == bbb ]] && expect "BusyBox is 32-bit ARM" "ARM, EABI5" "$bb" \
-                        || expect "BusyBox is AArch64" "ARM aarch64" "$bb"
+    if [[ $BOARD == bbb ]]; then expect "BusyBox is 32-bit ARM" "ARM, EABI5" "$bb"
+    else expect "BusyBox is AArch64" "ARM aarch64" "$bb"; fi
     show "rootfs size" "$(du -sh "$out/target" 2>/dev/null | cut -f1)"
 
     step "Boot on the real board (serial log)"
@@ -298,14 +305,15 @@ case "$TASK" in
         esac ;;
     t3)
         case "$TARGET" in
-            x86|bbb|rpi4) run_one t3 "$TARGET" || STATUS=1 ;;
-            *)            die "usage: $0 t3 <x86|bbb|rpi4>" ;;
+            arm|bbb|x86) run_one t3 "$TARGET" || STATUS=1 ;;
+            *)           die "usage: $0 t3 <arm|x86>" ;;
         esac ;;
     all)
         for t in t1 t2 t4; do
             run_one "$t" bbb || STATUS=1
             run_one "$t" rpi4 || STATUS=1
         done
+        run_one t3 arm || STATUS=1
         run_one t3 x86 || STATUS=1 ;;
     *)
         die "usage: $0 <t1|t2|t3|t4> <board>   or   $0 all" ;;

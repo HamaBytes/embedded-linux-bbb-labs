@@ -1,0 +1,39 @@
+==================================================================
+ T1 proof: cross-compiling + QEMU user mode, board rpi4
+ Date: 2026-12-16 01:34 CET   Host: Linux 7.0.11-76070011-generic x86_64
+ Repo: 205c4cb
+==================================================================
+
+==> Tools installed
+  PASS  native gcc found
+  PASS  cross-compiler aarch64-linux-gnu-gcc found
+  PASS  qemu-aarch64 found
+        aarch64-linux-gnu-gcc: aarch64-linux-gnu-gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0
+        qemu-aarch64: qemu-aarch64 version 8.2.2 (Debian 1:8.2.2+ds-0ubuntu1.20)
+  PASS  t1/hello.c exists
+
+==> Build
+  PASS  native build
+  PASS  ARM dynamic build
+  PASS  ARM static build
+
+==> Binary format (file)
+        native: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /lib64/ld-linux-x86-64.so.2, BuildID[sha1]=4c1702537b572b95fbc01b3cdba0e18fa3b0676e, for GNU/Linux 3.2.0, not stripped
+        ARM dynamic: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /lib/ld-linux-aarch64.so.1, BuildID[sha1]=9bd52a649e4e25c1d6e72c125e0514ef9d743300, for GNU/Linux 3.7.0, not stripped
+        ARM static: ELF 64-bit LSB executable, ARM aarch64, version 1 (GNU/Linux), statically linked, BuildID[sha1]=f763684c2b81b6be9cbe440bc4b6872ada26e606, for GNU/Linux 3.7.0, not stripped
+  PASS  native binary is x86-64
+  PASS  dynamic binary is ARM aarch64
+  PASS  dynamic binary uses a loader (dynamically linked)
+  PASS  static binary is ARM aarch64
+  PASS  static binary is statically linked
+        sizes: dynamic 70312 B, static 633768 B
+
+==> Run
+        native: Hello from ARMv7 under QEMU!
+  PASS  native binary runs
+        qemu-aarch64 -L: Hello from ARMv7 under QEMU!
+  PASS  ARM dynamic binary runs in QEMU with -L
+        qemu-aarch64: Hello from ARMv7 under QEMU!
+  PASS  ARM static binary runs in QEMU without -L
+
+RESULT t1 rpi4: 15 passed, 0 failed

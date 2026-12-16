@@ -1,0 +1,11 @@
+==================================================================
+ T4 proof: Buildroot image for rpi4 (t4/buildroot/output-rpi4)
+ Date: 2026-12-16 01:34 CET   Host: Linux 7.0.11-76070011-generic x86_64
+ Repo: 205c4cb
+==================================================================
+
+==> Configuration
+  FAIL  Buildroot config exists
+  FAIL  run ./t4/t4-buildroot.sh rpi4
+
+RESULT t4 rpi4: 0 passed, 2 failed

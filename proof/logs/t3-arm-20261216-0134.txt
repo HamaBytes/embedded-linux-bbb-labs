@@ -1,0 +1,33 @@
+==================================================================
+ T3 proof: lab_hello system call, target arm
+ Date: 2026-12-16 01:34 CET   Host: Linux 7.0.11-76070011-generic x86_64
+ Repo: 205c4cb
+==================================================================
+
+==> 1. Source change: the syscall is in the kernel files
+  PASS  kernel tree t3/linux-6.6 exists
+        kernel version: 6.6.164
+        arch/arm/tools/syscall.tbl: 469:453 common lab_hello sys_lab_hello
+  PASS  number 453 registered for ARM
+        include/linux/syscalls.h: 1285:asmlinkage long sys_lab_hello(int x);
+  PASS  prototype declared
+        kernel/sys.c:
+          2939:SYSCALL_DEFINE1(lab_hello, int, x)
+          2940-{
+          2941-pr_info("lab_hello: called by PID %d with x=%d\n",
+          2942-task_pid_nr(current), x);
+          2943-return 2L * x;
+  PASS  SYSCALL_DEFINE1(lab_hello, int, x) in kernel/sys.c
+  PASS  returns 2 * x
+  PASS  patch saved in repo (t3/patches/)
+
+==> 2. Kernel compiled
+  PASS  arch/arm/boot/zImage built in t3/build/qemu-arm
+        image: Linux kernel ARM boot executable zImage (little-endian)
+        System.map: c11960f8 T __se_sys_lab_hello c11960f8 T sys_lab_hello 
+  PASS  sys_lab_hello linked into the kernel
+
+==> 3. Boot in QEMU and call it
+  FAIL  initramfs-arm.cpio exists (made by t3-syscall.sh arm)
+
+RESULT t3 arm: 8 passed, 1 failed

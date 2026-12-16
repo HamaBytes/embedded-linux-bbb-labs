@@ -4,7 +4,7 @@
 # Usage:   ./t2/t2-toolchain.sh <bbb|rpi4>
 #          FORCE=1 ./t2/t2-toolchain.sh bbb     # rebuild even if it already exists
 #
-# Input:   t2/<board>-defconfig   (made once with `ct-ng menuconfig` + `ct-ng savedefconfig`)
+# Input:   t2/<board>/defconfig   (made once with `ct-ng menuconfig` + `ct-ng savedefconfig`)
 # Output:  ~/x-tools/<tuple>/     arm-cortex_a8-linux-gnueabihf (bbb) or aarch64-rpi4-linux-gnu (rpi4)
 #
 # Time with 4 jobs on my PC: BBB 125 min, Pi 4 66 min. Never run it next to another big build.
@@ -22,8 +22,8 @@ CTNG_VERSION=1.29.0
 CTNG_SRC="$REPO/t2/crosstool-ng"          # git clone, ignored by .gitignore
 CTNG_PREFIX="$REPO/t2/ct-ng-1.29"         # installed ct-ng, ignored by .gitignore
 CTNG="$CTNG_PREFIX/bin/ct-ng"             # full path: my ~/.zshrc has an old ct-ng alias
-DEFCONFIG="$REPO/t2/$BOARD-defconfig"
-BUILD_DIR="$WORK/t2-$BOARD"               # .build/ grows to several GB, keep it out of the repo
+BUILD_DIR="$REPO/t2/$BOARD"               # ct-ng work dir: .config, build.log, .build/ (ignored, several GB)
+DEFCONFIG="$BUILD_DIR/defconfig"
 
 # ---------------------------------------------------------------------------
 step "1. crosstool-NG $CTNG_VERSION"
@@ -55,12 +55,11 @@ else
     mkdir -p $BUILD_DIR && cd $BUILD_DIR
     $CTNG list-samples              # pick the closest sample, then:
     $CTNG menuconfig                # CPU, float, glibc, headers 6.6, C++ on, not read-only
-    $CTNG savedefconfig && cp defconfig $DEFCONFIG"
+    $CTNG savedefconfig"
 
     check_memory
     mkdir -p "$BUILD_DIR"
     cd "$BUILD_DIR"
-    run cp "$DEFCONFIG" defconfig
     run "$CTNG" defconfig            # defconfig (short) -> .config (every option)
     # ct-ng refuses to run with LD_LIBRARY_PATH set
     unset LD_LIBRARY_PATH
@@ -74,9 +73,8 @@ fi
 step "3. Test it: C and C++, run with QEMU"
 # ---------------------------------------------------------------------------
 need_toolchain
-TEST_DIR="$REPO/t2/test"
-OUT="$TEST_DIR/build-$BOARD"
-mkdir -p "$OUT"
+TEST_DIR="$REPO/t2"
+OUT="$REPO/t2"
 
 if [[ ! -f "$TEST_DIR/hello.c" ]]; then
     printf '#include <stdio.h>\nint main(void) { puts("Hello from my own toolchain"); return 0; }\n' \

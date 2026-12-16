@@ -1,0 +1,44 @@
+==================================================================
+ T3 proof: lab_hello system call, target x86
+ Date: 2026-12-16 01:34 CET   Host: Linux 7.0.11-76070011-generic x86_64
+ Repo: 205c4cb
+==================================================================
+
+==> 1. Source change: the syscall is in the kernel files
+  PASS  kernel tree t3/linux-6.6 exists
+        kernel version: 6.6.164
+        arch/arm/tools/syscall.tbl: 469:453 common lab_hello sys_lab_hello
+  PASS  number 453 registered for ARM
+        include/linux/syscalls.h: 1285:asmlinkage long sys_lab_hello(int x);
+  PASS  prototype declared
+        kernel/sys.c:
+          2939:SYSCALL_DEFINE1(lab_hello, int, x)
+          2940-{
+          2941-pr_info("lab_hello: called by PID %d with x=%d\n",
+          2942-task_pid_nr(current), x);
+          2943-return 2L * x;
+  PASS  SYSCALL_DEFINE1(lab_hello, int, x) in kernel/sys.c
+  PASS  returns 2 * x
+  PASS  patch saved in repo (t3/patches/)
+
+==> 2. Kernel compiled
+  PASS  arch/x86/boot/bzImage built in t3/build/x86_64
+        image: Linux kernel x86 boot executable bzImage, version 6.6.164-00001-g0eac5069943b-dirty (yerba
+        System.map: ffffffff810ab1b0 T __pfx___x64_sys_lab_hello ffffffff810ab1c0 T __x64_sys_lab_hello 
+  PASS  sys_lab_hello linked into the kernel
+
+==> 3. Boot in QEMU and call it
+  PASS  rootfs.cpio.gz exists
+        console (relevant lines):
+          c[?7l[2J[    0.000000] Linux version 6.6.164-00001-g0eac5069943b-dirty (yerba7@pop-os) (gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0, GNU ld (GNU Binutils for Ubuntu) 2.42) #1 SMP PREEMPT_DYNAMIC Mon Dec  7 14:01:10 CET 2026
+          [    0.400222] ACPI: 1 ACPI AML tables successfully acquired and loaded
+          [    1.311411] Run /init as init process
+           Welcome to my Linux 6.6 OS
+          [1/3] Mounting devtmpfs...
+          [2/3] Mounting proc...
+          [3/3] Mounting sysfs...
+          Kernel successfully booted!
+  PASS  my kernel booted
+  PASS  init script ran
+
+RESULT t3 x86: 11 passed, 0 failed

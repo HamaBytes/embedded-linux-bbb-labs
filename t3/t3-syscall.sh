@@ -1,18 +1,24 @@
 #!/usr/bin/env bash
-# T3: add a "helloworld" system call to Linux 6.6, build the kernel, test it in QEMU.
+# T3: add a system call to Linux 6.6, build the kernel, test it in QEMU.
 #
-# Usage:   ./t3/t3-syscall.sh x86      # graded version (teacher-approved): x86_64, QEMU + KVM
-#          ./t3/t3-syscall.sh bbb      # bonus: ARMv7 kernel, my T2 toolchain, QEMU vexpress-a9
-#          ./t3/t3-syscall.sh rpi4     # bonus: AArch64 kernel, my T2 toolchain, QEMU virt
+# My system call:  long lab_hello(int x)
+#   - prints "lab_hello: called by PID <pid> with x=<x>" in the kernel log (pr_info)
+#   - returns 2 * x
+#   - number 453 on 32-bit ARM (arch/arm/tools/syscall.tbl)
 #
-# Inputs (in t3/):
-#   0001-helloworld-syscall-x86_64.patch   my kernel change for x86_64
-#   0002-helloworld-syscall-arm.patch      same syscall for 32-bit ARM   (bbb)
-#   0003-helloworld-syscall-arm64.patch    same syscall for AArch64      (rpi4)
-#   program.c                              user program: syscall(454), then power off
+# Usage:   ./t3/t3-syscall.sh arm     # ARMv7 kernel (BBB CPU family), my T2 toolchain, QEMU vexpress-a9: syscall test
+#          ./t3/t3-syscall.sh x86     # x86_64 kernel from the same tree, QEMU + KVM: boots to a BusyBox shell
+#
+# Layout:
+#   t3/linux-6.6/                    kernel source, tag v6.6.164 + my change (git, ignored by the repo)
+#   t3/patches/lab_hello-6.6.164.patch   my change, saved from the kernel tree (committed)
+#   t3/build/qemu-arm/  t3/build/x86_64/ out-of-tree build folders (O=), one per architecture
+#   t3/tests/test_lab_hello.c        user program: syscall(453, 21), expects 42
+#   t3/tests/init.c                  tiny /init: runs the test, then powers the VM off
+#   t3/build/rootfs/                 x86 BusyBox initramfs (init script + busybox)
 #
 # The new kernel is never installed on the PC: it only boots inside QEMU.
-# Safe to run again: the kernel is cloned once, the patch is applied once, make only rebuilds what changed.
+# Safe to run again: clone once, patch once, make only rebuilds what changed.
 
 set -euo pipefail
 
@@ -20,140 +26,131 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$REPO/scripts/common.sh"
 
 TARGET="${1:-}"
-KBRANCH=linux-6.6.y
+[[ $TARGET == bbb ]] && TARGET=arm
+KTAG=v6.6.164
 KURL=https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git
 T3="$REPO/t3"
+KSRC="$T3/linux-6.6"
+PATCH="$T3/patches/lab_hello-6.6.164.patch"
 
 case "$TARGET" in
+    arm)
+        set_board bbb
+        need_toolchain
+        BUILD="$T3/build/qemu-arm"
+        MAKE_ARGS=(ARCH=arm CROSS_COMPILE="$TUPLE-")
+        DEFCONFIG=multi_v7_defconfig       # covers QEMU vexpress AND the BBB (AM335x) in one kernel
+        KIMAGE=arch/arm/boot/zImage
+        MAKE_TARGETS=(zImage dtbs)
+        QEMU_SYS=qemu-system-arm
+        ;;
     x86)
-        KARCH=x86_64
-        CROSS=""
-        CC_USER=gcc
-        PATCH="$T3/0001-helloworld-syscall-x86_64.patch"
-        KSRC="$T3/linux-6.6"                       # same folder as in my T3 guide
+        BUILD="$T3/build/x86_64"
+        MAKE_ARGS=(ARCH=x86_64)
         DEFCONFIG=x86_64_defconfig
         KIMAGE=arch/x86/boot/bzImage
         MAKE_TARGETS=(bzImage)
         QEMU_SYS=qemu-system-x86_64
         ;;
-    bbb|rpi4)
-        set_board "$TARGET"
-        need_toolchain
-        KARCH="$ARCH"
-        CROSS="$TUPLE-"
-        CC_USER="$TUPLE-gcc"
-        KSRC="$T3/linux-6.6-$TARGET"               # separate tree per architecture
-        if [[ $TARGET == bbb ]]; then
-            PATCH="$T3/0002-helloworld-syscall-arm.patch"
-            DEFCONFIG=vexpress_defconfig           # QEMU has no BeagleBone model, vexpress-a9 is close
-            KIMAGE=arch/arm/boot/zImage
-            MAKE_TARGETS=(zImage dtbs)
-            QEMU_SYS=qemu-system-arm
-        else
-            PATCH="$T3/0003-helloworld-syscall-arm64.patch"
-            DEFCONFIG=defconfig                    # big arm64 config: expect a long build
-            KIMAGE=arch/arm64/boot/Image
-            MAKE_TARGETS=(Image)
-            QEMU_SYS=qemu-system-aarch64
-        fi
+    rpi4)
+        die "lab_hello is only registered for 32-bit ARM so far. For the Pi 4 (arm64, kernel 6.6) it must also be
+       added to include/uapi/asm-generic/unistd.h. Not done yet."
         ;;
     *)
-        die "target must be x86, bbb or rpi4 (got '$TARGET')"
+        die "target must be arm (or bbb) or x86 (got '$TARGET')"
         ;;
 esac
 
-need_cmds git make gcc flex bison bc cpio "$QEMU_SYS" "$CC_USER"
-MAKE_ARGS=(ARCH="$KARCH" -j"$JOBS")
-[[ -n "$CROSS" ]] && MAKE_ARGS+=(CROSS_COMPILE="$CROSS")
+need_cmds git make gcc flex bison bc cpio "$QEMU_SYS"
+MAKE_ARGS+=(O="$BUILD" -j"$JOBS")
 
 # ---------------------------------------------------------------------------
-step "1. Kernel source: Linux 6.6 LTS in ${KSRC#"$REPO"/}"
+step "1. Kernel source: Linux $KTAG in t3/linux-6.6"
 # ---------------------------------------------------------------------------
 if [[ -d "$KSRC/.git" ]]; then
     ok "already cloned: $(make -s -C "$KSRC" kernelversion)"
 else
-    run git clone --depth 1 -b "$KBRANCH" "$KURL" "$KSRC"
+    run git clone --depth 1 -b "$KTAG" "$KURL" "$KSRC"
 fi
 
 # ---------------------------------------------------------------------------
-step "2. Apply my syscall patch"
+step "2. My system call in the kernel"
 # ---------------------------------------------------------------------------
 cd "$KSRC"
-if [[ ! -f "$PATCH" ]]; then
-    if [[ -d helloworld ]]; then
-        # The change was typed by hand in the tree: save it as a patch so it is in the repo.
-        git add -N helloworld
-        git diff > "$PATCH"
-        ok "saved the hand-made change as ${PATCH#"$REPO"/}"
-    else
-        die "${PATCH#"$REPO"/} not found and no helloworld/ in the tree. Write the change first (see course guide), then run again."
-    fi
-elif git apply --reverse --check "$PATCH" 2>/dev/null; then
-    ok "patch already applied"
+if grep -q "lab_hello" arch/arm/tools/syscall.tbl; then
+    ok "lab_hello already in the tree"
+    # Keep the repo's patch up to date with what is really in the tree.
+    mkdir -p "$T3/patches"
+    git diff "$KTAG" -- arch/arm/tools/syscall.tbl include/linux/syscalls.h kernel/sys.c > "$PATCH"
+    ok "saved t3/patches/$(basename "$PATCH")"
 else
-    run git apply --check "$PATCH"
+    [[ -f "$PATCH" ]] || die "no lab_hello in the tree and no t3/patches/$(basename "$PATCH")"
     run git apply "$PATCH"
     ok "patch applied"
 fi
-echo "  Files changed by the patch:"
-git add -N helloworld 2>/dev/null || true
-git diff --stat | sed 's/^/  /'
+echo "  Where the system call lives:"
+grep -n "lab_hello" arch/arm/tools/syscall.tbl include/linux/syscalls.h kernel/sys.c | sed 's/^/    /'
 
 # ---------------------------------------------------------------------------
-step "3. Build the kernel ($DEFCONFIG, $JOBS jobs)"
+step "3. Build the kernel ($DEFCONFIG, $JOBS jobs) into ${BUILD#"$REPO"/}"
 # ---------------------------------------------------------------------------
 check_memory
-if [[ ! -f .config ]]; then
-    run make "${MAKE_ARGS[@]}" "$DEFCONFIG"
-fi
-printf '  $ make %s %s 2>&1 | tee %s\n' "${MAKE_ARGS[*]}" "${MAKE_TARGETS[*]}" "../build-$TARGET.log"
-make "${MAKE_ARGS[@]}" "${MAKE_TARGETS[@]}" 2>&1 | tee "$T3/build-$TARGET.log"
-[[ -f "$KIMAGE" ]] || die "no $KIMAGE after the build, read the first error in t3/build-$TARGET.log"
-echo "  Is my syscall inside the kernel?"
-grep -i helloworld System.map | sed 's/^/  /' || die "sys_helloworld not in System.map"
+mkdir -p "$BUILD"
+[[ -f "$BUILD/.config" ]] || run make "${MAKE_ARGS[@]}" "$DEFCONFIG"
+LOG="$T3/build/$(basename "$BUILD")-build.log"
+printf '  $ make %s %s 2>&1 | tee %s\n' "${MAKE_ARGS[*]}" "${MAKE_TARGETS[*]}" "${LOG#"$REPO"/}"
+make "${MAKE_ARGS[@]}" "${MAKE_TARGETS[@]}" 2>&1 | tee "$LOG"
+[[ -f "$BUILD/$KIMAGE" ]] || die "no $KIMAGE, read the first error in ${LOG#"$REPO"/}"
+echo "  Is the syscall linked into the kernel?"
+grep "sys_lab_hello" "$BUILD/System.map" | sed 's/^/    /' || die "sys_lab_hello not in System.map"
 
 # ---------------------------------------------------------------------------
-step "4. Test program as /init of a tiny initramfs"
+step "4. Root filesystem for the test (initramfs)"
 # ---------------------------------------------------------------------------
-[[ -f "$T3/program.c" ]] || die "t3/program.c not found"
-INITRD_DIR="$T3/rootfs-$TARGET"
-mkdir -p "$INITRD_DIR"
-# -static: the initramfs has no C library, the program must carry its own
-run "$CC_USER" -Wall -O2 -static -o "$INITRD_DIR/init" "$T3/program.c"
-file "$INITRD_DIR/init" | sed 's/^/  /'
-(cd "$INITRD_DIR" && echo init | cpio -o -H newc --quiet) > "$T3/initramfs-$TARGET.cpio"
-ok "initramfs-$TARGET.cpio ready"
-
-# ---------------------------------------------------------------------------
-step "5. Boot my kernel in QEMU (expect 'Hello World.' then 'returned 0')"
-# ---------------------------------------------------------------------------
-echo "  If QEMU hangs: Ctrl+A then X"
-QEMU_ARGS=(-nographic -no-reboot -initrd "$T3/initramfs-$TARGET.cpio")
-case "$TARGET" in
-    x86)
-        # KVM runs the guest directly on the CPU: only possible because guest and host are both x86_64
-        if [[ -w /dev/kvm ]]; then
-            QEMU_ARGS+=(-enable-kvm -cpu host)
-        else
-            warn "/dev/kvm not usable, QEMU will emulate (slower)"
-        fi
-        QEMU_ARGS+=(-m 512M -kernel "$KSRC/$KIMAGE" -append "console=ttyS0 rdinit=/init")
-        ;;
-    bbb)
-        QEMU_ARGS+=(-M vexpress-a9 -m 256M -kernel "$KSRC/$KIMAGE"
-                    -dtb "$KSRC/arch/arm/boot/dts/arm/vexpress-v2p-ca9.dtb"
-                    -append "console=ttyAMA0 rdinit=/init")
-        ;;
-    rpi4)
-        QEMU_ARGS+=(-M virt -cpu cortex-a72 -m 512M -kernel "$KSRC/$KIMAGE"
-                    -append "console=ttyAMA0 rdinit=/init")
-        ;;
-esac
-printf '  $ %s %s\n' "$QEMU_SYS" "${QEMU_ARGS[*]}"
-"$QEMU_SYS" "${QEMU_ARGS[@]}" 2>&1 | tee "$T3/qemu-$TARGET.log"
-
-if grep -q "Hello World" "$T3/qemu-$TARGET.log" && grep -q "returned 0" "$T3/qemu-$TARGET.log"; then
-    ok "T3 done for $TARGET: the kernel printed Hello World and the syscall returned 0"
+if [[ $TARGET == arm ]]; then
+    # Two static ARM programs: /init (runs the test, powers off) and the test itself.
+    RD="$T3/build/initramfs-arm"
+    mkdir -p "$RD"
+    run "$TUPLE-gcc" -Wall -O2 -static -o "$RD/test_lab_hello" "$T3/tests/test_lab_hello.c"
+    run "$TUPLE-gcc" -Wall -O2 -static -o "$RD/init"           "$T3/tests/init.c"
+    file "$RD/test_lab_hello" | sed 's/^/    /'
+    INITRD="$T3/build/initramfs-arm.cpio"
+    (cd "$RD" && printf 'init\ntest_lab_hello\n' | cpio -o -H newc --quiet) > "$INITRD"
 else
-    die "did not see 'Hello World' and 'returned 0', read t3/qemu-$TARGET.log"
+    # x86: my BusyBox initramfs (build/rootfs/init = shell script, then a shell)
+    INITRD="$T3/build/rootfs.cpio.gz"
+    if [[ ! -f "$INITRD" ]]; then
+        (cd "$T3/build/rootfs" && find . | cpio -o -H newc --quiet) | gzip > "$INITRD"
+    fi
+fi
+ok "initramfs: ${INITRD#"$REPO"/}"
+
+# ---------------------------------------------------------------------------
+step "5. Boot in QEMU"
+# ---------------------------------------------------------------------------
+QEMU_LOG="$T3/qemu-$TARGET.log"
+if [[ $TARGET == arm ]]; then
+    echo "  Expected: 'lab_hello: called by PID 1... x=21', 'Returned value: 42', 'SUCCESS'"
+    QEMU_ARGS=(-M vexpress-a9 -m 256M -nographic -no-reboot
+               -kernel "$BUILD/$KIMAGE"
+               -dtb "$BUILD/arch/arm/boot/dts/arm/vexpress-v2p-ca9.dtb"
+               -initrd "$INITRD"
+               -append "console=ttyAMA0 rdinit=/init panic=-1")
+else
+    echo "  Expected: 'Kernel successfully booted!' and a BusyBox shell. Type 'exit' or Ctrl+A then X to quit."
+    QEMU_ARGS=(-m 512M -nographic -no-reboot -kernel "$BUILD/$KIMAGE" -initrd "$INITRD"
+               -append "console=ttyS0 panic=-1")
+    [[ -w /dev/kvm ]] && QEMU_ARGS+=(-enable-kvm -cpu host)
+fi
+printf '  $ %s %s\n' "$QEMU_SYS" "${QEMU_ARGS[*]}"
+"$QEMU_SYS" "${QEMU_ARGS[@]}" 2>&1 | tee "$QEMU_LOG"
+
+if [[ $TARGET == arm ]]; then
+    grep -q "SUCCESS: lab_hello works" "$QEMU_LOG" \
+        && ok "T3 done: lab_hello(21) returned 42 inside QEMU" \
+        || die "no 'SUCCESS' line, read t3/qemu-$TARGET.log"
+else
+    grep -q "Kernel successfully booted" "$QEMU_LOG" \
+        && ok "T3 x86: my 6.6 kernel boots in QEMU" \
+        || die "the init script did not run, read t3/qemu-$TARGET.log"
 fi
